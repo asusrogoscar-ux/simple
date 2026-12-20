@@ -36,3 +36,5 @@ Ne partage pas de code de salle publiquement. Le code sert à séparer les salle
 - iOS ne peut pas démarrer une capture d'écran depuis une simple page web ; une extension native ReplayKit est nécessaire.
 - La connexion directe WebRTC peut échouer sur certains réseaux sans serveur TURN. Un relais TURN public et gratuit ne peut pas être garanti.
 - Aucun enregistrement vidéo n'est prévu : le but est le partage en direct.
+
+Dernière vérification CI : le premier essai a révélé un décalage entre les cibles JVM Java et Kotlin. Les deux cibles ont été alignées sur Java 17 ; une nouvelle compilation doit confirmer la correction.
