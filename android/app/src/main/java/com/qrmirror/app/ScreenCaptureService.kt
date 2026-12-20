@@ -13,7 +13,7 @@ class ScreenCaptureService : Service() {
     companion object {
         const val ACTION_STOP = "com.qrmirror.app.action.STOP_CAPTURE"
         const val EXTRA_RESULT_CODE = "resultCode"
-        const val EXTRA_CAPTURE_DATA = "captureData"
+        const val EXTRA_CAPTURE_DATA = "captureData"\n        const val EXTRA_ROOM_CODE = "roomCode"
         private const val NOTIFICATION_ID = 21
         private const val CHANNEL_ID = "qr_mirror_capture"
     }
@@ -28,15 +28,15 @@ class ScreenCaptureService : Service() {
         createChannel()
         startForeground(NOTIFICATION_ID, notification("Préparation du partage…"))
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = if (Build.VERSION.SDK_INT >= 33) {
+        val roomCode = intent?.getStringExtra(EXTRA_ROOM_CODE)?.trim().orEmpty()\n        val data = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA, Intent::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA)
         }
-        if (data != null && captureEngine == null) {
+        if (data != null && roomCode.length >= 24 && captureEngine == null) {
             try {
-                captureEngine = ScreenCaptureEngine(applicationContext, data, { stopCapture() }).also { it.start() }
+                captureEngine = ScreenCaptureEngine(applicationContext, data, roomCode, { stopCapture() }, { message -> updateNotification(message) }).also { it.start() }
                 updateNotification("Capture locale active — vidéo WebRTC locale prête.")
             } catch (error: Exception) {
                 captureEngine?.stop()
