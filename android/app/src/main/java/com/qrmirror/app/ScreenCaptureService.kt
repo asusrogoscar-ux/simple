@@ -40,7 +40,8 @@ class ScreenCaptureService : Service() {
             updateNotification("Code de salle invalide ou autorisation absente.")
             stopSelf()
             return START_NOT_STICKY
-        }\n        if (captureEngine == null) {
+        }
+        if (captureEngine == null) {
             try {
                 captureEngine = ScreenCaptureEngine(applicationContext, data, roomCode, { stopCapture() }, { message -> updateNotification(message) }).also { it.start() }
                 updateNotification("Capture locale active — vidéo WebRTC locale prête.")
