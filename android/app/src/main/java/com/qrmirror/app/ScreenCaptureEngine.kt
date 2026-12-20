@@ -41,7 +41,7 @@ class ScreenCaptureEngine(
         capturer = ScreenCapturerAndroid(projectionPermissionData, object : MediaProjection.Callback() {
             override fun onStop() { onStopped() }
         })
-        capturer!!.initialize(textureHelper, context, videoSource!!.capturerObserver)
+        capturer!!.initialize(textureHelper!!, context, videoSource!!.capturerObserver)
         capturer!!.startCapture(1280, 720, 30)
         screenTrack = factory!!.createVideoTrack("QR_MIRROR_SCREEN", videoSource)
         started = true
