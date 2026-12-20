@@ -1,28 +1,39 @@
-# Feuille de route
+# Feuille de route QR Mirror
 
-## V0.1 — base
-- [x] Structure documentaire du projet
-- [x] Récepteur web iPhone avec rendu QR local
-- [ ] Configuration Firebase par le propriétaire
-- [ ] Source Android MediaProjection + ML Kit intégrée et testée
-- [ ] Test sur les deux appareils
+## V0.1 — prototype web QR
+- [x] Structure documentaire et interface web
+- [x] Configuration Firebase fournie par le propriétaire
+- [ ] Vérifier le site hébergé et corriger les éventuelles erreurs
+- [ ] Tester l'appairage et le QR entre les deux téléphones
 
-## V0.2 — fiabilité
-- [ ] Gestion de connexion et reconnexion
-- [ ] Horodatage et état « QR mis à jour »
-- [ ] Anti-doublons et gestion des QR identiques successifs
-- [ ] Indicateur de fraîcheur/expiration
-- [ ] Tests sur plusieurs tailles d'écran et versions Android/iOS
+## V0.2 — partage Android → iPhone
+- [ ] Créer le projet Android natif Kotlin
+- [ ] Capture autorisée via MediaProjection
+- [ ] Encodage matériel et émission WebRTC
+- [ ] Application iOS native pour recevoir le flux
+- [ ] Mesurer la fluidité et la latence sur un même Wi-Fi
 
-## V0.3 — sécurité avant partage
-- [ ] Appairage par code d'invitation à usage unique
-- [ ] Règles Firebase limitées à une salle et à ses membres
-- [ ] Expiration automatique des salles et données
-- [ ] Limitation de débit et validation des tailles
-- [ ] Politique de confidentialité claire
+## V0.3 — partage dans l'autre sens
+- [ ] Ajouter l'extension iOS ReplayKit Broadcast Upload
+- [ ] Envoyer l'écran iPhone via WebRTC
+- [ ] Ajouter la réception du flux sur Android
+- [ ] Tester sur deux réseaux différents
 
-## V1.0
-- [ ] Interface de configuration soignée
-- [ ] Historique local facultatif, désactivé par défaut
-- [ ] Tests d'accessibilité et de performances
-- [ ] Builds Android signés et procédure de distribution
+## V0.4 — fiabilité et sécurité
+- [ ] Appairage par invitation aléatoire à usage unique
+- [ ] Règles Firebase limitées aux membres de chaque session
+- [ ] Expiration et nettoyage des données de signalisation
+- [ ] Reconnexion et adaptation automatique de la qualité
+- [ ] Tests de confidentialité et d'arrêt du partage
+
+## V1.0 — version utilisable
+- [ ] Interface unifiée Android/iPhone
+- [ ] Builds Android et iOS et procédure d'installation
+- [ ] Mesures de latence sur plusieurs réseaux
+- [ ] Documentation utilisateur et politique de confidentialité
+
+## Contraintes
+- La vidéo passe par WebRTC, pas par Firebase ni Netlify.
+- STUN ne garantit pas la connexion sur tous les réseaux ; TURN peut être nécessaire et entraîner des coûts ou nécessiter un serveur.
+- Le partage iOS exige ReplayKit natif ; une simple PWA ne peut pas remplacer cette fonction.
+- La personne qui partage doit toujours autoriser et pouvoir arrêter la diffusion.
