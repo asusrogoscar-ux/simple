@@ -1,53 +1,33 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
-import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+import { getDatabase, ref, onValue, onChildAdded, set, push } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
-
-const $ = s => document.querySelector(s);
-const statusEl=$("#status"), roomEl=$("#room"), sender=$("#sender"), receiver=$("#receiver");
-let db=null, stopListening=null, connectedRoom="";
-function mode(which){
- sender.hidden=which!=="send"; receiver.hidden=which!=="receive";
- $("#sendTab").classList.toggle("secondary",which!=="send");
- $("#receiveTab").classList.toggle("secondary",which!=="receive");
- statusEl.textContent=which==="send"?"Prêt à envoyer.":"Entre le même code privé que sur Android.";
-}
-$("#sendTab").addEventListener("click",()=>mode("send"));
-$("#receiveTab").addEventListener("click",()=>mode("receive"));
-async function database(){
- if(db)return db;
- if(!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("YOUR_")) throw new Error("Firebase n’est pas encore configuré.");
- const app=initializeApp(firebaseConfig);
- const auth=getAuth(app);
- await signInAnonymously(auth);
- db=getDatabase(app);
- return db;
-}
-$("#send").addEventListener("click",async()=>{
- const room=roomEl.value.trim(), value=$("#payload").value.trim();
- if(room.length<24){statusEl.textContent="Le code privé doit contenir au moins 24 caractères.";return;}
- if(!value){statusEl.textContent="Colle d’abord le contenu du QR.";return;}
- if(value.length>2048){statusEl.textContent="Le contenu est trop long.";return;}
- const button=$("#send");button.disabled=true;statusEl.textContent="Envoi…";
- try{const databaseRef=await database();await set(ref(databaseRef,`rooms/${room}/latest`),{text:value,updatedAt:Date.now()});statusEl.textContent="QR envoyé. L’iPhone devrait l’afficher."; }
- catch(e){statusEl.textContent="Erreur : "+e.message;}
- finally{button.disabled=false;}
-});
-$("#connect").addEventListener("click",async()=>{
- const room=roomEl.value.trim();
- if(room.length<24){statusEl.textContent="Le code privé doit contenir au moins 24 caractères.";return;}
- const button=$("#connect");button.disabled=true;statusEl.textContent="Connexion…";
- try{
-  const databaseRef=await database();if(stopListening)stopListening();connectedRoom=room;
-  stopListening=onValue(ref(databaseRef,`rooms/${room}/latest`),snapshot=>{
-   const data=snapshot.val();if(!data||typeof data.text!=="string")return;
-   if(data.text.length>2048){statusEl.textContent="QR refusé : contenu trop long.";return;}
-   $("#qr").replaceChildren();
-   if(typeof QRCode==="undefined"){statusEl.textContent="Générateur QR indisponible. Recharge la page.";return;}
-   new QRCode($("#qr"),{text:data.text,width:230,height:230,correctLevel:QRCode.CorrectLevel.M});
-   statusEl.textContent="Connecté · dernier QR reçu à "+new Date(data.updatedAt||Date.now()).toLocaleTimeString();
-  },e=>statusEl.textContent="Erreur de réception : "+e.message);
- }catch(e){statusEl.textContent="Connexion impossible : "+e.message;}
- finally{button.disabled=false;}
-});
+const $=s=>document.querySelector(s),statusEl=$("#status"),roomEl=$("#room");
+let db=null,stopListening=null,peer=null,localStream=null,remoteStream=null,unsubscribers=[],activeRoom="",queuedCandidates=[];
+function status(m){statusEl.textContent=m}
+function mode(which){$("#sender").hidden=which!=="send";$("#receiver").hidden=which!=="receive";$("#sendTab").classList.toggle("secondary",which!=="send");$("#receiveTab").classList.toggle("secondary",which!=="receive")}
+$("#sendTab").addEventListener("click",()=>mode("send"));$("#receiveTab").addEventListener("click",()=>mode("receive"));
+async function database(){if(db)return db;if(!firebaseConfig.apiKey||firebaseConfig.apiKey.startsWith("YOUR_"))throw Error("Firebase n’est pas configuré.");const app=initializeApp(firebaseConfig);await signInAnonymously(getAuth(app));db=getDatabase(app);return db}
+const rtcPath=room=>`rooms/${room}/rtc`;
+function validRoom(){const room=roomEl.value.trim();if(room.length<24){status("Le code privé doit contenir au moins 24 caractères.");return null}return room}
+function listen(fn){unsubscribers.push(fn)}
+async function flushCandidates(){if(!peer?.remoteDescription)return;for(const c of queuedCandidates.splice(0)){try{await peer.addIceCandidate(new RTCIceCandidate(c))}catch(e){console.warn(e)}}}
+function makePeer(room,role){const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});peer=pc;
+pc.onconnectionstatechange=()=>status("WebRTC : "+pc.connectionState);
+pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==="failed")status("Connexion directe impossible. Un relais TURN sera peut-être nécessaire.")};
+pc.onicecandidate=e=>{if(e.candidate)push(ref(db,`${rtcPath(room)}/${role==="sender"?"offerCandidates":"answerCandidates"}`),e.candidate.toJSON()).catch(err=>status("Erreur ICE : "+err.message))};
+if(role==="receiver"){remoteStream=new MediaStream();$("#remoteVideo").srcObject=remoteStream;pc.ontrack=e=>{e.streams[0]?.getTracks().forEach(t=>remoteStream.addTrack(t));$("#remoteVideo").play().catch(()=>{})}}
+return pc}
+function listenCandidates(room,branch){listen(onChildAdded(ref(db,`${rtcPath(room)}/${branch}`),async s=>{const c=s.val();if(!c||!peer)return;if(!peer.remoteDescription){queuedCandidates.push(c);return}try{await peer.addIceCandidate(new RTCIceCandidate(c))}catch(e){console.warn(e)}},e=>status("Signalisation : "+e.message)))}
+async function stopCall(){unsubscribers.forEach(fn=>fn());unsubscribers=[];if(peer){peer.ontrack=null;peer.close();peer=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}remoteStream=null;$("#remoteVideo").srcObject=null;queuedCandidates=[];$("#shareScreen").disabled=false;$("#watchScreen").disabled=false;$("#stopScreen").disabled=true;if(activeRoom&&db){try{await set(ref(db,rtcPath(activeRoom)),null)}catch(e){console.warn(e)}}activeRoom="";status("Partage arrêté.")}
+$("#shareScreen").addEventListener("click",async()=>{const room=validRoom();if(!room)return;if(!navigator.mediaDevices?.getDisplayMedia){status("Ce navigateur ne prend pas en charge le partage d’écran. Essaie Chrome sur ordinateur ou Android.");return}
+try{await stopCall();await database();activeRoom=room;localStream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:false});await set(ref(db,rtcPath(room)),null);const pc=makePeer(room,"sender");localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));localStream.getVideoTracks()[0].addEventListener("ended",()=>stopCall());listenCandidates(room,"answerCandidates");const offer=await pc.createOffer();await pc.setLocalDescription(offer);await set(ref(db,`${rtcPath(room)}/offer`),{type:offer.type,sdp:offer.sdp,createdAt:Date.now()});$("#shareScreen").disabled=true;$("#watchScreen").disabled=true;$("#stopScreen").disabled=false;status("Partage lancé. Sur l’autre appareil, utilise le même code puis « Voir l’écran ».")}
+catch(e){await stopCall();status("Impossible de démarrer : "+e.message)}});
+$("#watchScreen").addEventListener("click",async()=>{const room=validRoom();if(!room)return;try{await stopCall();await database();activeRoom=room;const pc=makePeer(room,"receiver");listenCandidates(room,"offerCandidates");let handled=false;
+listen(onValue(ref(db,`${rtcPath(room)}/offer`),async s=>{const offer=s.val();if(!offer?.sdp||handled)return;handled=true;try{await pc.setRemoteDescription(new RTCSessionDescription(offer));await flushCandidates();const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await set(ref(db,`${rtcPath(room)}/answer`),{type:answer.type,sdp:answer.sdp,createdAt:Date.now()});$("#shareScreen").disabled=true;$("#watchScreen").disabled=true;$("#stopScreen").disabled=false;status("Offre reçue. Connexion vidéo en cours…")}catch(e){status("Erreur de connexion : "+e.message)}},e=>status("Signalisation : "+e.message)));
+$("#shareScreen").disabled=true;$("#watchScreen").disabled=true;$("#stopScreen").disabled=false;status("En attente du partage de l’autre téléphone…")}
+catch(e){await stopCall();status("Connexion impossible : "+e.message)}});
+$("#stopScreen").addEventListener("click",stopCall);
+$("#send").addEventListener("click",async()=>{const room=validRoom(),value=$("#payload").value.trim();if(!room)return;if(!value){status("Colle d’abord le contenu du QR.");return}if(value.length>2048){status("Contenu trop long.");return}const b=$("#send");b.disabled=true;status("Envoi du QR…");try{await database();await set(ref(db,`rooms/${room}/latest`),{text:value,updatedAt:Date.now()});status("QR envoyé.")}catch(e){status("Erreur : "+e.message)}finally{b.disabled=false}});
+$("#connect").addEventListener("click",async()=>{const room=validRoom();if(!room)return;const b=$("#connect");b.disabled=true;status("Connexion…");try{await database();if(stopListening)stopListening();stopListening=onValue(ref(db,`rooms/${room}/latest`),s=>{const d=s.val();if(!d||typeof d.text!=="string")return;if(d.text.length>2048){status("QR trop long.");return}$("#qr").replaceChildren();if(typeof QRCode==="undefined"){status("Générateur QR indisponible.");return}new QRCode($("#qr"),{text:d.text,width:230,height:230,correctLevel:QRCode.CorrectLevel.M});status("QR reçu à "+new Date(d.updatedAt||Date.now()).toLocaleTimeString())},e=>status("Erreur : "+e.message))}catch(e){status("Connexion impossible : "+e.message)}finally{b.disabled=false}});
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
