@@ -44,7 +44,7 @@ class ScreenCaptureService : Service() {
         if (captureEngine == null) {
             try {
                 captureEngine = ScreenCaptureEngine(applicationContext, data, roomCode, { stopCapture() }, { message -> updateNotification(message) }).also { it.start() }
-                updateNotification("Capture locale active — vidéo WebRTC locale prête.")
+                updateNotification("Capture autorisée — initialisation de la connexion vidéo…")
             } catch (error: Exception) {
                 captureEngine?.stop()
                 captureEngine = null
