@@ -34,7 +34,7 @@ class ScreenCaptureService : Service() {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA)
         }
-        if (data != null && roomCode.length >= 24 && captureEngine == null) {
+        if (roomCode.length < 24 || data == null) {\n            updateNotification("Code de salle invalide ou autorisation absente.")\n            stopSelf()\n            return START_NOT_STICKY\n        }\n        if (captureEngine == null) {
             try {
                 captureEngine = ScreenCaptureEngine(applicationContext, data, roomCode, { stopCapture() }, { message -> updateNotification(message) }).also { it.start() }
                 updateNotification("Capture locale active — vidéo WebRTC locale prête.")
