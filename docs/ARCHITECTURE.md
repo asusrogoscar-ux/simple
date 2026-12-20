@@ -1,52 +1,56 @@
-# QR Mirror — architecture gratuite
+# QR Mirror — architecture de partage d'écran en direct
 
-## Objectif
+## Objectif retenu
 
-Une source Android et un récepteur iPhone, avec deux modes sélectionnables :
-- **QR** : détecter les QR codes visibles dans l'écran Android et transmettre leur contenu pour le réafficher sur l'iPhone.
-- **Miroir** : transmettre l'écran Android en direct vers l'iPhone.
+QR Mirror évolue vers un partage d'écran **en direct, dans les deux sens, un seul émetteur à la fois**, entre un téléphone Android et un iPhone. Priorités : faible latence, image fluide, connexion simple et contrôle visible par la personne qui partage.
 
-Le projet doit rester gratuit à l'usage dans ses limites techniques. Aucun service gratuit ne garantit un relais vidéo pour toutes les combinaisons de réseaux.
+Le partage doit démarrer et s'arrêter uniquement après une action et une autorisation explicites sur le téléphone émetteur.
 
-## Architecture proposée
+## Architecture cible
 
-### Android (Kotlin)
-- Capture par Android MediaProjection, après consentement explicite et notification persistante.
-- Analyse des images avec Google ML Kit Barcode Scanning.
-- Mode QR : n'envoyer que le contenu du QR détecté, avec horodatage et identifiant de session.
-- Mode miroir : encoder la capture en vidéo et la publier dans une connexion WebRTC.
-- Boutons visibles Démarrer / Arrêter et indicateur de partage actif.
+### Application Android (Kotlin)
+- Capture d'écran via Android MediaProjection, avec consentement système explicite et notification/indicateur de partage.
+- Encodage vidéo matériel lorsque disponible.
+- Envoi du flux vidéo via WebRTC.
+- Interface pour créer/rejoindre une session, démarrer/arrêter et afficher l'état réseau.
 
-### iPhone (Safari PWA)
-- Interface web installable, servie en HTTPS (GitHub Pages peut héberger les fichiers statiques gratuitement).
-- Mode QR : afficher le QR reçu localement dans le navigateur.
-- Mode miroir : lire le flux vidéo WebRTC dans un élément vidéo.
-- Aucun accès caméra/micro requis pour simplement recevoir le flux.
+### Application iPhone (Swift)
+- Réception du flux WebRTC dans l'application.
+- Pour partager l'écran de l'iPhone : extension ReplayKit Broadcast Upload, avec autorisation système explicite.
+- Envoi du flux capturé vers la connexion WebRTC.
+- Indicateur clair de partage et commande d'arrêt.
 
 ### Signalisation et transport
-- WebRTC peer-to-peer pour le flux vidéo et le canal de données.
-- Firebase Realtime Database (offre Spark) peut servir à échanger temporairement les offres/réponses SDP et candidats ICE.
-- Authentification Firebase anonyme et règles strictes par session : seuls les deux participants autorisés peuvent lire/écrire les données de leur session.
-- Serveur STUN public pour tenter d'établir la connexion directe. STUN ne relaie pas les données.
-- Si les réseaux imposent un relais TURN, le mode distant peut échouer sans TURN. Pour rester à coût nul, prévoir un relais auto-hébergé sur un ordinateur/serveur appartenant à l'utilisateur, mais cela exige une machine allumée, une configuration réseau et potentiellement une ouverture de ports. Ce n'est pas une garantie universelle.
+- WebRTC transporte la vidéo directement entre appareils lorsque le réseau le permet.
+- Firebase Realtime Database sert uniquement à l'appairage et à la signalisation temporaire (offres/réponses SDP et candidats ICE), pas au transport vidéo.
+- STUN aide à établir une connexion directe. Certains réseaux nécessitent TURN ; sans relais TURN disponible, une connexion entre réseaux différents peut échouer.
+- Netlify héberge la page d'accueil, les instructions et éventuellement l'interface web de réception. Il ne transporte pas la vidéo.
+- Les coûts gratuits ne peuvent pas être garantis pour toutes les situations, notamment si un relais vidéo TURN devient nécessaire.
+
+## Latence et qualité
+- Privilégier la connexion WebRTC directe et l'encodage matériel.
+- Adapter automatiquement résolution, fréquence d'images et débit à la bande passante.
+- Démarrer avec une résolution modérée puis augmenter si la connexion le permet.
+- Afficher l'état de connexion et signaler lorsqu'un relais ou un réseau faible augmente la latence.
+- La latence réelle dépend du Wi-Fi/Internet, des appareils et du chemin réseau ; aucune valeur minimale ne peut être garantie.
 
 ## Sécurité et confidentialité
-- Ne pas rendre la base Firebase publique.
-- Sessions avec code aléatoire robuste, expiration courte et suppression des données de signalisation après connexion.
-- Limiter l'accès à une session à un émetteur et un récepteur.
-- Ne pas conserver les images ou QR après la session, sauf demande explicite.
-- Ne pas utiliser pour des QR de connexion, paiement, banque, identité, billets nominatifs ou récupération de compte.
-- L'utilisateur Android doit voir et pouvoir arrêter le partage à tout moment.
+- Le partage n'est jamais silencieux : autorisation système et commande d'arrêt visibles.
+- Les sessions utilisent un identifiant aléatoire robuste, une invitation à usage unique et une expiration courte.
+- Les règles Firebase doivent limiter chaque session à ses deux participants ; ne pas utiliser de règles publiques ou simplement basées sur `auth != null`.
+- Ne pas enregistrer ni conserver les flux vidéo par défaut.
+- Ne pas utiliser QR Mirror pour partager des informations ou écrans contenant des données sensibles sans nécessité et autorisation.
 
 ## Étapes de réalisation
 
-1. **Inspection et assainissement** : vérifier le prototype web, supprimer les règles de démonstration trop permissives et documenter les limites.
-2. **PWA QR** : faire fonctionner une salle de test et l'affichage du QR sur iPhone.
-3. **App Android QR** : intégrer MediaProjection + ML Kit, puis envoyer le texte du QR.
-4. **WebRTC miroir** : commencer sur un même Wi-Fi, puis tester deux réseaux différents.
-5. **Appairage et sécurité** : code de salle, authentification, expiration et règles Firebase.
-6. **Tests réels** : Android cible, Safari iPhone, reprise après coupure et limites réseau.
+1. Stabiliser le site actuel et vérifier le parcours de création/rejoindre une session.
+2. Développer le prototype Android émetteur avec MediaProjection et WebRTC.
+3. Développer l'application iOS réceptrice et valider le flux Android → iPhone.
+4. Ajouter ReplayKit Broadcast Upload pour partager l'écran iPhone.
+5. Ajouter la réception sur Android et valider iPhone → Android.
+6. Renforcer l'appairage, les règles Firebase, l'expiration des sessions et les tests réseau.
+7. Mesurer la latence sur le même Wi-Fi puis sur deux réseaux différents.
 
-## Première prochaine étape
+## Limites importantes
 
-Valider le prototype web QR sur une salle de test avant d'ajouter la vidéo. Lire et corriger d'abord les règles Firebase : une simple condition `auth != null` ne suffit pas à isoler les salles.
+Une page web seule ne peut pas fournir une capture d'écran fiable et bidirectionnelle sur Android et iOS. Le partage d'écran iOS nécessite une intégration native ReplayKit ; Android nécessite MediaProjection. Le navigateur peut servir d'interface ou de récepteur expérimental, mais les applications natives sont nécessaires pour l'expérience complète.
