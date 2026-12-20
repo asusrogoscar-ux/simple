@@ -11,7 +11,7 @@ Le partage doit démarrer et s'arrêter uniquement après une action et une auto
 ### Application Android (Kotlin)
 - Capture d'écran via Android MediaProjection, avec consentement système explicite et notification/indicateur de partage.
 - Encodage vidéo matériel lorsque disponible.
-- Envoi du flux vidéo via WebRTC.
+- Encodage matériel et piste vidéo WebRTC via la bibliothèque Android WebRTC.\n- Signalisation Android initiale via Firebase Auth anonyme + Realtime Database (SDP/ICE).\n- La connexion Android vers le récepteur web est en cours d'intégration ; elle n'est pas encore validée sur appareils réels.
 - Interface pour créer/rejoindre une session, démarrer/arrêter et afficher l'état réseau.
 
 ### Application iPhone (Swift)
