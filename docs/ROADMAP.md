@@ -9,7 +9,7 @@
 ## V0.2 — partage Android → iPhone
 - [ ] Créer le projet Android natif Kotlin
 - [ ] Capture autorisée via MediaProjection
-- [ ] Encodage matériel et émission WebRTC
+- [x] Dépendance WebRTC Android ajoutée\n- [x] Capture MediaProjection reliée à une piste vidéo WebRTC locale\n- [ ] Signalisation Firebase native et émission WebRTC vers le correspondant
 - [ ] Application iOS native pour recevoir le flux
 - [ ] Mesurer la fluidité et la latence sur un même Wi-Fi
 
