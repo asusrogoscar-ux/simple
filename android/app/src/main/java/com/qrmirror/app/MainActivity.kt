@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
         roomInput = EditText(this).apply {
             hint = "Code privé de la salle (24 caractères minimum)"
             setSingleLine(true)
-        }\n        status = TextView(this).apply {
+        }
+        status = TextView(this).apply {
             text = "QR Mirror — partage d'écran\n\nAucun partage n'est actif."
             textSize = 18f
         }
@@ -99,7 +100,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showActiveState() {
-        status.text = "Capture autorisée et piste vidéo locale créée.\n\nLa transmission vers l'autre téléphone et la signalisation restent à intégrer."
+        status.text = "Capture autorisée. Connexion WebRTC en cours avec l’autre téléphone."
         startButton.isEnabled = false
         stopButton.isEnabled = true
     }
