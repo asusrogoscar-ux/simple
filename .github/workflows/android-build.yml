@@ -1,4 +1,5 @@
 name: Android build
+# Builds the native Android sender and uploads a debug APK when successful.
 
 on:
   push:
