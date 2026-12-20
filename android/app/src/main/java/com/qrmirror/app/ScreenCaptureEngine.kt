@@ -16,7 +16,9 @@ import org.webrtc.VideoTrack
 class ScreenCaptureEngine(
     private val context: Context,
     private val projectionPermissionData: Intent,
-    private val onStopped: () -> Unit
+    private val roomCode: String,
+    private val onStopped: () -> Unit,
+    private val onStatus: (String) -> Unit
 ) {
     private val eglBase: EglBase = EglBase.create()
     private var factory: PeerConnectionFactory? = null
@@ -45,6 +47,7 @@ class ScreenCaptureEngine(
         capturer!!.startCapture(1280, 720, 30)
         screenTrack = factory!!.createVideoTrack("QR_MIRROR_SCREEN", videoSource)
         started = true
+        FirebaseWebRtcSender(context, roomCode, factory!!, screenTrack!!, onStatus).start()
     }
 
     fun stop() {
