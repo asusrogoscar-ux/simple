@@ -6,8 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 
@@ -20,17 +18,15 @@ class ScreenCaptureService : Service() {
         private const val CHANNEL_ID = "qr_mirror_capture"
     }
 
-    private var projection: MediaProjection? = null
+    private var captureEngine: ScreenCaptureEngine? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopCapture()
             return START_NOT_STICKY
         }
-
         createChannel()
-        startForeground(NOTIFICATION_ID, notification())
-
+        startForeground(NOTIFICATION_ID, notification("Préparation du partage…"))
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA, Intent::class.java)
@@ -38,26 +34,31 @@ class ScreenCaptureService : Service() {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA)
         }
-
-        if (data != null && projection == null) {
-            val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projection = manager.getMediaProjection(resultCode, data)
-            // TODO: attach a VirtualDisplay and WebRTC VideoCapturer.
-            // This prototype does not transmit or record screen contents.
+        if (data != null && captureEngine == null) {
+            try {
+                captureEngine = ScreenCaptureEngine(applicationContext, data, { stopCapture() }).also { it.start() }
+                updateNotification("Capture locale active — vidéo WebRTC locale prête.")
+            } catch (error: Exception) {
+                captureEngine?.stop()
+                captureEngine = null
+                updateNotification("Erreur de capture : " + (error.message ?: "inconnue"))
+                stopSelf()
+            }
         }
         return START_NOT_STICKY
     }
 
     private fun stopCapture() {
-        projection?.stop()
-        projection = null
+        val engine = captureEngine
+        captureEngine = null
+        engine?.stop()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        projection?.stop()
-        projection = null
+        captureEngine?.stop()
+        captureEngine = null
         super.onDestroy()
     }
 
@@ -65,40 +66,26 @@ class ScreenCaptureService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Partage d'écran QR Mirror",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            val channel = NotificationChannel(CHANNEL_ID, "Partage d'écran QR Mirror", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
-    private fun notification(): Notification {
-        val stopIntent = Intent(this, ScreenCaptureService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
-            this,
-            22,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(message))
+    }
+
+    private fun notification(message: String): Notification {
+        val stopIntent = Intent(this, ScreenCaptureService::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent = PendingIntent.getService(this, 22, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder
-            .setContentTitle("QR Mirror")
-            .setContentText("Capture locale active — appuie sur Arrêter pour terminer.")
+        return builder.setContentTitle("QR Mirror")
+            .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .addAction(Notification.Action.Builder(
-                android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
-                "Arrêter",
-                stopPendingIntent
-            ).build())
+            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Arrêter", stopPendingIntent).build())
             .setOngoing(true)
             .build()
     }
