@@ -48,7 +48,8 @@ class ScreenCaptureEngine(
         capturer!!.startCapture(1280, 720, 30)
         screenTrack = factory!!.createVideoTrack("QR_MIRROR_SCREEN", videoSource)
         started = true
-        signaler = FirebaseWebRtcSender(context, roomCode, factory!!, screenTrack!!, onStatus)\n        signaler!!.start()
+        signaler = FirebaseWebRtcSender(context, roomCode, factory!!, screenTrack!!, onStatus)
+        signaler!!.start()
     }
 
     fun stop() {
