@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             val service = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenCaptureService.EXTRA_CAPTURE_DATA, result.data)\n                putExtra(ScreenCaptureService.EXTRA_ROOM_CODE, roomInput.text.toString().trim())
+                putExtra(ScreenCaptureService.EXTRA_CAPTURE_DATA, result.data)
+                putExtra(ScreenCaptureService.EXTRA_ROOM_CODE, roomInput.text.toString().trim())
             }
             ContextCompat.startForegroundService(this, service)
             showActiveState()
@@ -49,7 +50,10 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 60, 40, 40)
         }
-        roomInput = EditText(this).apply {\n            hint = "Code privé de la salle (24 caractères minimum)"\n            setSingleLine(true)\n        }\n        status = TextView(this).apply {
+        roomInput = EditText(this).apply {
+            hint = "Code privé de la salle (24 caractères minimum)"
+            setSingleLine(true)
+        }\n        status = TextView(this).apply {
             text = "QR Mirror — partage d'écran\n\nAucun partage n'est actif."
             textSize = 18f
         }
@@ -67,13 +71,18 @@ class MainActivity : ComponentActivity() {
                 showStoppedState()
             }
         }
-        layout.addView(roomInput)\n        layout.addView(status)
+        layout.addView(roomInput)
+        layout.addView(status)
         layout.addView(startButton)
         layout.addView(stopButton)
         setContentView(layout)
     }
 
-    private fun beginCaptureFlow() {\n        if (roomInput.text.toString().trim().length < 24) {\n            status.text = "Entre un code privé d’au moins 24 caractères, identique sur les deux appareils."\n            return\n        }
+    private fun beginCaptureFlow() {
+        if (roomInput.text.toString().trim().length < 24) {
+            status.text = "Entre un code privé d’au moins 24 caractères, identique sur les deux appareils."
+            return
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
