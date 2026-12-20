@@ -44,7 +44,13 @@ class FirebaseWebRtcSender(
                 if (closed) return@addOnSuccessListener
                 roomRef = FirebaseDatabase.getInstance(app).reference
                     .child("rooms").child(roomCode).child("rtc")
-                beginPeerConnection()
+                roomRef!!.setValue(null)
+                    .addOnSuccessListener {
+                        if (!closed) beginPeerConnection()
+                    }
+                    .addOnFailureListener { error ->
+                        onStatus("Impossible de préparer la salle : " + (error.message ?: "erreur inconnue"))
+                    }
             }
             .addOnFailureListener { error ->
                 onStatus("Authentification Firebase impossible : " + (error.message ?: "erreur inconnue"))
