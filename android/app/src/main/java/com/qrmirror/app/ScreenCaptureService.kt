@@ -13,7 +13,8 @@ class ScreenCaptureService : Service() {
     companion object {
         const val ACTION_STOP = "com.qrmirror.app.action.STOP_CAPTURE"
         const val EXTRA_RESULT_CODE = "resultCode"
-        const val EXTRA_CAPTURE_DATA = "captureData"\n        const val EXTRA_ROOM_CODE = "roomCode"
+        const val EXTRA_CAPTURE_DATA = "captureData"
+        const val EXTRA_ROOM_CODE = "roomCode"
         private const val NOTIFICATION_ID = 21
         private const val CHANNEL_ID = "qr_mirror_capture"
     }
@@ -28,13 +29,18 @@ class ScreenCaptureService : Service() {
         createChannel()
         startForeground(NOTIFICATION_ID, notification("Préparation du partage…"))
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val roomCode = intent?.getStringExtra(EXTRA_ROOM_CODE)?.trim().orEmpty()\n        val data = if (Build.VERSION.SDK_INT >= 33) {
+        val roomCode = intent?.getStringExtra(EXTRA_ROOM_CODE)?.trim().orEmpty()
+        val data = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA, Intent::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_CAPTURE_DATA)
         }
-        if (roomCode.length < 24 || data == null) {\n            updateNotification("Code de salle invalide ou autorisation absente.")\n            stopSelf()\n            return START_NOT_STICKY\n        }\n        if (captureEngine == null) {
+        if (roomCode.length < 24 || data == null) {
+            updateNotification("Code de salle invalide ou autorisation absente.")
+            stopSelf()
+            return START_NOT_STICKY
+        }\n        if (captureEngine == null) {
             try {
                 captureEngine = ScreenCaptureEngine(applicationContext, data, roomCode, { stopCapture() }, { message -> updateNotification(message) }).also { it.start() }
                 updateNotification("Capture locale active — vidéo WebRTC locale prête.")
