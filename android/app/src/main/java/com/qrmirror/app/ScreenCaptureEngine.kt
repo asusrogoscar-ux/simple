@@ -24,7 +24,7 @@ class ScreenCaptureEngine(
     private var factory: PeerConnectionFactory? = null
     private var textureHelper: SurfaceTextureHelper? = null
     private var videoSource: VideoSource? = null
-    private var capturer: ScreenCapturerAndroid? = null
+    private var capturer: ScreenCapturerAndroid? = null\n    private var signaler: FirebaseWebRtcSender? = null
     var screenTrack: VideoTrack? = null
         private set
     private var started = false
@@ -47,7 +47,7 @@ class ScreenCaptureEngine(
         capturer!!.startCapture(1280, 720, 30)
         screenTrack = factory!!.createVideoTrack("QR_MIRROR_SCREEN", videoSource)
         started = true
-        FirebaseWebRtcSender(context, roomCode, factory!!, screenTrack!!, onStatus).start()
+        signaler = FirebaseWebRtcSender(context, roomCode, factory!!, screenTrack!!, onStatus)\n        signaler!!.start()
     }
 
     fun stop() {
@@ -55,7 +55,7 @@ class ScreenCaptureEngine(
             eglBase.release()
             return
         }
-        try { capturer?.stopCapture() } catch (_: InterruptedException) {
+        signaler?.stop()\n        signaler = null\n        try { capturer?.stopCapture() } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (_: Exception) { /* Projection may already have stopped. */ }
         capturer?.dispose()
