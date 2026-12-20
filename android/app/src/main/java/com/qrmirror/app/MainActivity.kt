@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showActiveState() {
-        status.text = "Autorisation accordée. Service de capture local actif.\n\nLa vidéo n'est pas encore envoyée à l'autre téléphone : WebRTC reste à intégrer."
+        status.text = "Capture autorisée et piste vidéo locale créée.\n\nLa transmission vers l'autre téléphone et la signalisation restent à intégrer."
         startButton.isEnabled = false
         stopButton.isEnabled = true
     }
